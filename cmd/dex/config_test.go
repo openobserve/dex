@@ -141,6 +141,18 @@ oauth2:
   grantTypes:
   - refresh_token
   - "urn:ietf:params:oauth:grant-type:token-exchange"
+  skipApprovalForClients:
+  - example-app
+
+registrationToken: reg-token
+
+domainConnectors:
+- domain: example.com
+  type: mockCallback
+  id: example-domain
+  name: Example Domain
+  grantTypes:
+  - authorization_code
 
 connectors:
 - type: mockCallback
@@ -236,6 +248,18 @@ additionalFeatures: [
 			GrantTypes: []string{
 				"refresh_token",
 				"urn:ietf:params:oauth:grant-type:token-exchange",
+			},
+			SkipApprovalForClients: []string{"example-app"},
+		},
+		RegistrationToken: "reg-token",
+		DomainConnectors: []DomainSpecificConnector{
+			{
+				Domain:     "example.com",
+				Type:       "mockCallback",
+				ID:         "example-domain",
+				Name:       "Example Domain",
+				Config:     &mock.CallbackConfig{},
+				GrantTypes: []string{"authorization_code"},
 			},
 		},
 		StaticConnectors: []Connector{

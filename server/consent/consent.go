@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/dexidp/dex/server/internal"
 	"github.com/dexidp/dex/server/oauth2"
@@ -48,16 +49,27 @@ func (h *Handler) buildApprovedURL(authReq storage.AuthRequest) string {
 // not force it, and either approval is disabled server-wide or the user has
 // already consented to the requested scopes for this client. It is a package
 // function so the /auth dispatcher can decide consent from state without holding
-// the consent Handler.
-func Satisfied(ctx context.Context, store storage.Storage, skipApproval bool, authReq *storage.AuthRequest) bool {
+// the consent Handler. A non-empty skipClients replaces skipApproval with that list.
+func Satisfied(ctx context.Context, store storage.Storage, skipApproval bool, skipClients []string, authReq *storage.AuthRequest) bool {
 	if authReq.ForceApprovalPrompt {
 		return false
+	}
+	if len(skipClients) > 0 {
+		skipApproval = slices.Contains(skipClients, authReq.ClientID)
 	}
 	if skipApproval {
 		return true
 	}
 	ui, err := store.GetUserIdentity(ctx, authReq.Claims.UserID, authReq.ConnectorID)
-	return err == nil && scopesCoveredByConsent(ui.Consents[authReq.ClientID], authReq.Scopes)
+	if err != nil {
+		return false
+	}
+	// With a skip list, an unlisted client needs recorded consent even for an openid-only request.
+	approved, recorded := ui.Consents[authReq.ClientID]
+	if len(skipClients) > 0 && !recorded {
+		return false
+	}
+	return scopesCoveredByConsent(approved, authReq.Scopes)
 }
 
 func (h *Handler) handleApproval(w http.ResponseWriter, r *http.Request) {

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,6 +22,21 @@ import (
 	"github.com/dexidp/dex/server/oauth2"
 	"github.com/dexidp/dex/storage"
 )
+
+const testRegistrationToken = "secret-token-123"
+
+// newRegistrationServer serves /register behind testRegistrationToken.
+func newRegistrationServer(t *testing.T) (*httptest.Server, *Server) {
+	return newTestServer(t, func(c *Config) { c.RegistrationToken = testRegistrationToken })
+}
+
+// newRegistrationRequest builds a POST /register carrying testRegistrationToken.
+func newRegistrationRequest(url string, body io.Reader) *http.Request {
+	req := httptest.NewRequest(http.MethodPost, url+"/register", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+testRegistrationToken)
+	return req
+}
 
 func TestHandleClientRegistration(t *testing.T) {
 	tests := []struct {
@@ -116,17 +132,14 @@ func TestHandleClientRegistration(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			httpServer, s := newTestServer(t, nil)
+			httpServer, s := newRegistrationServer(t)
 			defer httpServer.Close()
 
 			body, err := json.Marshal(tc.requestBody)
 			require.NoError(t, err)
 
 			rr := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, httpServer.URL+"/register", bytes.NewReader(body))
-			req.Header.Set("Content-Type", "application/json")
-
-			s.handleClientRegistration(rr, req)
+			s.handleClientRegistration(rr, newRegistrationRequest(httpServer.URL, bytes.NewReader(body)))
 
 			require.Equal(t, tc.expectedStatusCode, rr.Code, rr.Body.String())
 
@@ -148,11 +161,12 @@ func TestHandleClientRegistration(t *testing.T) {
 }
 
 func TestHandleClientRegistrationMethodNotAllowed(t *testing.T) {
-	httpServer, s := newTestServer(t, nil)
+	httpServer, s := newRegistrationServer(t)
 	defer httpServer.Close()
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, httpServer.URL+"/register", nil)
+	req := newRegistrationRequest(httpServer.URL, nil)
+	req.Method = http.MethodGet
 
 	s.handleClientRegistration(rr, req)
 
@@ -160,14 +174,11 @@ func TestHandleClientRegistrationMethodNotAllowed(t *testing.T) {
 }
 
 func TestHandleClientRegistrationInvalidJSON(t *testing.T) {
-	httpServer, s := newTestServer(t, nil)
+	httpServer, s := newRegistrationServer(t)
 	defer httpServer.Close()
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, httpServer.URL+"/register", strings.NewReader("invalid json"))
-	req.Header.Set("Content-Type", "application/json")
-
-	s.handleClientRegistration(rr, req)
+	s.handleClientRegistration(rr, newRegistrationRequest(httpServer.URL, strings.NewReader("invalid json")))
 
 	require.Equal(t, http.StatusBadRequest, rr.Code)
 }
@@ -177,6 +188,7 @@ func TestHandleClientRegistrationWithAuth(t *testing.T) {
 		name               string
 		registrationToken  string
 		authHeader         string
+		viaMux             bool
 		requestBody        clientRegistrationRequest
 		expectedStatusCode int
 	}{
@@ -225,6 +237,26 @@ func TestHandleClientRegistrationWithAuth(t *testing.T) {
 			},
 			expectedStatusCode: http.StatusCreated,
 		},
+		{
+			name:              "no token configured: route open as upstream",
+			registrationToken: "",
+			authHeader:        "",
+			viaMux:            true,
+			requestBody: clientRegistrationRequest{
+				RedirectURIs: []string{"https://example.com/callback"},
+			},
+			expectedStatusCode: http.StatusCreated,
+		},
+		{
+			name:              "token configured: route mounted",
+			registrationToken: "secret-token-123",
+			authHeader:        "Bearer secret-token-123",
+			viaMux:            true,
+			requestBody: clientRegistrationRequest{
+				RedirectURIs: []string{"https://example.com/callback"},
+			},
+			expectedStatusCode: http.StatusCreated,
+		},
 	}
 
 	for _, tc := range tests {
@@ -245,9 +277,18 @@ func TestHandleClientRegistrationWithAuth(t *testing.T) {
 				req.Header.Set("Authorization", tc.authHeader)
 			}
 
-			s.handleClientRegistration(rr, req)
+			if tc.viaMux {
+				s.ServeHTTP(rr, req)
+			} else {
+				s.handleClientRegistration(rr, req)
+			}
 
 			require.Equal(t, tc.expectedStatusCode, rr.Code, rr.Body.String())
+			if tc.expectedStatusCode == http.StatusUnauthorized {
+				clients, err := s.storage.ListClients(ctx)
+				require.NoError(t, err)
+				require.Empty(t, clients, "a refused registration must not create a client")
+			}
 
 			if tc.expectedStatusCode == http.StatusCreated {
 				var resp clientRegistrationResponse

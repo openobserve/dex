@@ -83,7 +83,7 @@ func (h *Handler) dispatch(w http.ResponseWriter, r *http.Request, authReq stora
 
 	// Consent: the "approved" verifier resolves it for this request; otherwise ask
 	// whether it can be skipped from persisted state.
-	if !consentApproved && !consent.Satisfied(ctx, h.Storage, h.SkipApproval, &authReq) {
+	if !consentApproved && !consent.Satisfied(ctx, h.Storage, h.SkipApproval, h.SkipApprovalForClients, &authReq) {
 		if prompt.None() {
 			h.redirectWithError(w, r, &authReq, oauth2.InteractionRequired, "User interaction required")
 			return

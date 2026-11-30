@@ -266,6 +266,7 @@ func (s *Server) mount(routes router.Mux, c Config, rc resolvedConfig) {
 		MFAEnabled:             len(c.MFAProviders) > 0,
 		DefaultMFAChain:        c.DefaultMFAChain,
 		SkipApproval:           c.SkipApprovalScreen,
+		SkipApprovalForClients: c.SkipApprovalForClients,
 		EnableSignup:           c.EnableSignup,
 		HiddenConnectors:       c.HiddenConnectors,
 	}

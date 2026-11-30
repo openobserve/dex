@@ -1,10 +1,59 @@
 package consent
 
 import (
+	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/dexidp/dex/storage"
+	"github.com/dexidp/dex/storage/memory"
 )
+
+func TestSatisfied(t *testing.T) {
+	tests := []struct {
+		name         string
+		skipApproval bool
+		skipClients  []string
+		clientID     string
+		force        bool
+		scopes       []string
+		// consents, when non-nil, seeds the user identity a session login leaves behind.
+		consents map[string][]string
+		want     bool
+	}{
+		{name: "listed client skips with skipApproval off", skipClients: []string{"o2-client"}, clientID: "o2-client", want: true},
+		{name: "unlisted client prompted with skipApproval on", skipApproval: true, skipClients: []string{"o2-client"}, clientID: "dynamic", want: false},
+		{name: "listed client prompted when approval is forced", skipClients: []string{"o2-client"}, clientID: "o2-client", force: true, want: false},
+		{name: "empty list keeps skipApproval on", skipApproval: true, clientID: "dynamic", want: true},
+		{name: "empty list keeps skipApproval off", clientID: "dynamic", want: false},
+		{name: "unlisted client first openid-only request prompted", skipClients: []string{"o2-client"}, clientID: "dynamic", scopes: []string{"openid"}, consents: map[string][]string{}, want: false},
+		{name: "unlisted client with recorded consent skips", skipClients: []string{"o2-client"}, clientID: "dynamic", consents: map[string][]string{"dynamic": {"email"}}, want: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := memory.New(slog.New(slog.DiscardHandler))
+			if tc.consents != nil {
+				require.NoError(t, store.CreateUserIdentity(context.Background(), storage.UserIdentity{UserID: "user", ConnectorID: "mock", Consents: tc.consents}))
+			}
+			scopes := tc.scopes
+			if scopes == nil {
+				scopes = []string{"openid", "email"}
+			}
+			authReq := &storage.AuthRequest{
+				ClientID:            tc.clientID,
+				ConnectorID:         "mock",
+				Scopes:              scopes,
+				ForceApprovalPrompt: tc.force,
+				Claims:              storage.Claims{UserID: "user"},
+			}
+			got := Satisfied(context.Background(), store, tc.skipApproval, tc.skipClients, authReq)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
 
 func TestScopesCoveredByConsent(t *testing.T) {
 	tests := []struct {

@@ -99,21 +99,9 @@ func commandServe() *cobra.Command {
 }
 
 func runServe(options serveOptions) error {
-	configFile := options.config
-	configData, err := os.ReadFile(configFile)
+	c, err := loadConfig(options.config)
 	if err != nil {
-		return fmt.Errorf("failed to read config file %s: %v", configFile, err)
-	}
-
-	var c Config
-
-	jsonConfigData, err := yaml.YAMLToJSON(configData)
-	if err != nil {
-		return fmt.Errorf("error parse config file %s: %v", configFile, err)
-	}
-
-	if err := configUnmarshaller(jsonConfigData, &c); err != nil {
-		return fmt.Errorf("error unmarshalling config file %s: %v", configFile, err)
+		return err
 	}
 
 	applyConfigOverrides(options, &c)
@@ -248,6 +236,9 @@ func runServe(options serveOptions) error {
 		}
 		s = storage.WithStaticClients(s, c.StaticClients)
 	}
+	if err := resolveO2Config(&c, logger); err != nil {
+		return err
+	}
 	if len(c.StaticPasswords) > 0 {
 		passwords := make([]storage.Password, len(c.StaticPasswords))
 		for i, p := range c.StaticPasswords {
@@ -286,6 +277,11 @@ func runServe(options serveOptions) error {
 		}
 		if c.Config == nil {
 			return fmt.Errorf("invalid config: no config field for connector %q", c.ID)
+		}
+		for _, gt := range c.GrantTypes {
+			if !connectors.ConnectorGrantTypes[gt] {
+				return fmt.Errorf("invalid config: unknown grant type %q for connector %q", gt, c.ID)
+			}
 		}
 		logger.Info("config connector", "connector_id", c.ID)
 
@@ -395,6 +391,8 @@ func runServe(options serveOptions) error {
 		AllowedGrantTypes:      c.OAuth2.GrantTypes,
 		SupportedResponseTypes: c.OAuth2.ResponseTypes,
 		SkipApprovalScreen:     c.OAuth2.SkipApprovalScreen,
+		SkipApprovalForClients: c.OAuth2.SkipApprovalForClients,
+		RegistrationToken:      c.RegistrationToken,
 		AlwaysShowLoginScreen:  c.OAuth2.AlwaysShowLoginScreen,
 		PasswordConnector:      c.OAuth2.PasswordConnector,
 		PKCE: authflow.PKCEConfig{
@@ -734,6 +732,23 @@ func parseCurvePreferences(names []string) ([]tls.CurveID, error) {
 		}
 	}
 	return curves, nil
+}
+
+// loadConfig reads and decodes the YAML config file at path.
+func loadConfig(path string) (Config, error) {
+	var c Config
+	configData, err := os.ReadFile(path)
+	if err != nil {
+		return c, fmt.Errorf("failed to read config file %s: %v", path, err)
+	}
+	jsonConfigData, err := yaml.YAMLToJSON(configData)
+	if err != nil {
+		return c, fmt.Errorf("error parse config file %s: %v", path, err)
+	}
+	if err := configUnmarshaller(jsonConfigData, &c); err != nil {
+		return c, fmt.Errorf("error unmarshalling config file %s: %v", path, err)
+	}
+	return c, nil
 }
 
 func applyConfigOverrides(options serveOptions, config *Config) {

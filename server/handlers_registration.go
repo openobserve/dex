@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -58,7 +59,7 @@ func (s *Server) handleClientRegistration(w http.ResponseWriter, r *http.Request
 		}
 
 		providedToken := strings.TrimPrefix(authHeader, bearerPrefix)
-		if providedToken != s.registrationToken {
+		if subtle.ConstantTimeCompare([]byte(providedToken), []byte(s.registrationToken)) != 1 {
 			w.Header().Set("WWW-Authenticate", "Bearer error=\"invalid_token\"")
 			s.registrationErrHelper(w, oauth2.InvalidRequest, "Invalid initial access token", http.StatusUnauthorized)
 			return

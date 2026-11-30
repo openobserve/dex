@@ -81,6 +81,11 @@ type Config struct {
 	EnableEmailValidation    bool   `json:"enableEmailValidation"`
 	EmailValidationServerUrl string `json:"emailValidationServerUrl"`
 
+	// RegistrationToken (or the env var RegistrationTokenEnv names) limits /register to callers
+	// presenting it as a bearer token; with neither set, registration is open as upstream.
+	RegistrationToken    string `json:"registrationToken"`
+	RegistrationTokenEnv string `json:"registrationTokenEnv"`
+
 	HiddenConnectors []string                  `json:"hiddenConnectors"`
 	DomainConnectors []DomainSpecificConnector `json:"domainConnectors"`
 
@@ -114,6 +119,7 @@ func (c Config) Validate() error {
 		{c.EnableSignup && !c.EnablePasswordDB, "cannot enable signup without enabling password db"},
 		{c.EnableSignup && (c.SmtpHost == "" || c.SmtpUser == "" || c.SmtpPassword == "" || c.SmtpSender == ""), "cannot enable signup with empty smtp credentials"},
 		{c.EnableEmailValidation && c.EmailValidationServerUrl == "", "cannot enable email validation without email validation url"},
+		{c.RegistrationToken != "" && c.RegistrationTokenEnv != "", "registrationToken and registrationTokenEnv fields are exclusive"},
 		{c.Storage.Config == nil, "no storage supplied in config file"},
 		{c.Web.HTTP == "" && c.Web.HTTPS == "", "must supply a HTTP/HTTPS  address to listen on"},
 		{c.Web.HTTPS != "" && c.Web.TLSCert == "", "no cert specified for HTTPS"},
@@ -272,6 +278,9 @@ type OAuth2 struct {
 	// If specified, do not prompt the user to approve client authorization. The
 	// act of logging in implies authorization.
 	SkipApprovalScreen bool `json:"skipApprovalScreen"`
+	// SkipApprovalForClients, when set, lists the only static clients that skip the
+	// approval screen; every other client is prompted whatever SkipApprovalScreen says.
+	SkipApprovalForClients []string `json:"skipApprovalForClients"`
 	// If specified, show the connector selection screen even if there's only one
 	AlwaysShowLoginScreen bool `json:"alwaysShowLoginScreen"`
 	// This is the connector that can be used for password grant
@@ -620,7 +629,8 @@ type DomainSpecificConnector struct {
 	Name   string `json:"name"`
 	ID     string `json:"id"`
 
-	Config connectors.ConnectorConfig `json:"config"`
+	Config     connectors.ConnectorConfig `json:"config"`
+	GrantTypes []string                   `json:"grantTypes"`
 }
 
 // UnmarshalJSON allows Connector to implement the unmarshaler interface to
@@ -686,7 +696,8 @@ func (c *DomainSpecificConnector) UnmarshalJSON(b []byte) error {
 		Name   string `json:"name"`
 		ID     string `json:"id"`
 
-		Config json.RawMessage `json:"config"`
+		Config     json.RawMessage `json:"config"`
+		GrantTypes []string        `json:"grantTypes"`
 	}
 	if err := configUnmarshaller(b, &conn); err != nil {
 		return fmt.Errorf("parse connector: %v", err)
@@ -724,11 +735,12 @@ func (c *DomainSpecificConnector) UnmarshalJSON(b []byte) error {
 	}
 
 	*c = DomainSpecificConnector{
-		Domain: conn.Domain,
-		Type:   conn.Type,
-		Name:   conn.Name,
-		ID:     conn.ID,
-		Config: connConfig,
+		Domain:     conn.Domain,
+		Type:       conn.Type,
+		Name:       conn.Name,
+		ID:         conn.ID,
+		Config:     connConfig,
+		GrantTypes: conn.GrantTypes,
 	}
 	return nil
 }
@@ -756,10 +768,11 @@ func DomainToStorageConnector(c DomainSpecificConnector) (storage.Connector, err
 	}
 
 	return storage.Connector{
-		ID:     c.ID,
-		Type:   c.Type,
-		Name:   c.Name,
-		Config: data,
+		ID:         c.ID,
+		Type:       c.Type,
+		Name:       c.Name,
+		Config:     data,
+		GrantTypes: c.GrantTypes,
 	}, nil
 }
 

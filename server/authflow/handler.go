@@ -48,6 +48,8 @@ type Handler struct {
 	DefaultMFAChain []string
 	// SkipApproval disables the consent screen server-wide (see consent.Satisfied).
 	SkipApproval bool
+	// SkipApprovalForClients, when set, replaces SkipApproval with a per-client list (fork).
+	SkipApprovalForClients []string
 
 	// EnableSignup shows the fork's "Create account" tab and sign-up links on the login pages.
 	EnableSignup bool

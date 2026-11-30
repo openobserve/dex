@@ -60,6 +60,10 @@ type Config struct {
 	// Logging in implies approval.
 	SkipApprovalScreen bool
 
+	// SkipApprovalForClients, when set, lists the only clients that skip the approval
+	// screen; it overrides SkipApprovalScreen for every other client (fork).
+	SkipApprovalForClients []string
+
 	// If enabled, the connectors selection page will always be shown even if there's only one
 	AlwaysShowLoginScreen bool
 
