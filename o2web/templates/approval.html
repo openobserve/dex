@@ -1,44 +1,47 @@
 {{ template "header.html" . }}
+{{ template "o2-panel-styles" . }}
 
-<div class="theme-panel">
-  <h2 class="theme-heading">Grant Access</h2>
+<div class="dex-login-container">
+  <div class="bg-container"></div>
 
-  <hr class="dex-separator">
-  <div>
-    {{ if .Scopes }}
-    <div class="dex-subtle-text">{{ .Client }} would like to:</div>
-    <ul class="dex-list">
-      {{ range $scope := .Scopes }}
-      <li>{{ $scope }}</li>
-      {{ end }}
-    </ul>
-    {{ else }}
-    <div class="dex-subtle-text">{{ .Client }} has not requested any personal information</div>
-    {{ end }}
-  </div>
-  <hr class="dex-separator">
+  <div class="login-form-section">
+    <div class="login-content-container">
+      <div class="theme-panel modern-bordered-panel">
+        <div class="form-header">
+          <h2 class="form-title">Grant Access</h2>
+          {{ if .Scopes }}
+          <p class="form-subtitle"><strong>{{ .Client }}</strong> would like to:</p>
+          {{ else }}
+          <p class="form-subtitle"><strong>{{ .Client }}</strong> has not requested any personal information</p>
+          {{ end }}
+        </div>
 
-  <div>
-    <div class="theme-form-row">
-      <form method="post">
-        <input type="hidden" name="req" value="{{ .AuthReqID }}"/>
-        <input type="hidden" name="approval" value="approve">
-        <button type="submit" class="dex-btn theme-btn--success">
-            <span class="dex-btn-text">Grant Access</span>
-        </button>
-      </form>
+        {{ if .Scopes }}
+        <ul class="o2-scope-list">
+          {{ range $scope := .Scopes }}
+          <li>{{ $scope }}</li>
+          {{ end }}
+        </ul>
+        {{ end }}
+
+        <div class="o2-actions">
+          <form method="post">
+            <input type="hidden" name="req" value="{{ .AuthReqID }}"/>
+            <input type="hidden" name="approval" value="approve">
+            <button type="submit" class="o2-btn o2-btn-primary">Grant Access</button>
+          </form>
+          <form method="post">
+            <input type="hidden" name="req" value="{{ .AuthReqID }}"/>
+            <input type="hidden" name="approval" value="rejected">
+            <button type="submit" class="o2-btn o2-btn-secondary">Cancel</button>
+          </form>
+        </div>
+      </div>
+
+      {{ template "o2-panel-footer" . }}
     </div>
-    <div class="theme-form-row">
-      <form method="post">
-        <input type="hidden" name="req" value="{{ .AuthReqID }}"/>
-        <input type="hidden" name="approval" value="rejected">
-        <button type="submit" class="dex-btn theme-btn-provider">
-            <span class="dex-btn-text">Cancel</span>
-        </button>
-      </form>
-    </div>
   </div>
-
 </div>
 
 {{ template "footer.html" . }}
+{{ template "o2-panel-script" . }}
