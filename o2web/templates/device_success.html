@@ -1,8 +1,22 @@
 {{ template "header.html" . }}
+{{ template "o2-panel-styles" . }}
 
-<div class="theme-panel">
-  <h2 class="theme-heading">Login Successful for {{ .ClientName }}</h2>
-  <p>Return to your device to continue</p>
+<div class="dex-login-container">
+  <div class="bg-container"></div>
+
+  <div class="login-form-section">
+    <div class="login-content-container">
+      <div class="theme-panel modern-bordered-panel">
+        <div class="form-header">
+          <h2 class="form-title">Login Successful</h2>
+          <p class="form-subtitle">Login successful for <strong>{{ .ClientName }}</strong>. Return to your device to continue.</p>
+        </div>
+      </div>
+
+      {{ template "o2-panel-footer" . }}
+    </div>
+  </div>
 </div>
 
 {{ template "footer.html" . }}
+{{ template "o2-panel-script" . }}

@@ -1,9 +1,23 @@
 {{ template "header.html" . }}
+{{ template "o2-panel-styles" . }}
 
-<div class="theme-panel">
-  <h2 class="theme-heading">Login Successful</h2>
-  <p>Please copy this code, switch to your application and paste it there:</p>
-  <input type="text" class="theme-form-input" value="{{ .Code }}" />
+<div class="dex-login-container">
+  <div class="bg-container"></div>
+
+  <div class="login-form-section">
+    <div class="login-content-container">
+      <div class="theme-panel modern-bordered-panel">
+        <div class="form-header">
+          <h2 class="form-title">Login Successful</h2>
+          <p class="form-subtitle">Please copy this code, switch to your application and paste it there:</p>
+        </div>
+        <input type="text" class="theme-form-input o2-code-input" value="{{ .Code }}" readonly onfocus="this.select()" aria-label="Login code" />
+      </div>
+
+      {{ template "o2-panel-footer" . }}
+    </div>
+  </div>
 </div>
 
 {{ template "footer.html" . }}
+{{ template "o2-panel-script" . }}
