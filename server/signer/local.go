@@ -33,19 +33,23 @@ func (c *LocalConfig) signingAlgorithm() (jose.SignatureAlgorithm, error) {
 	return "", fmt.Errorf("unsupported local signer algorithm %q", c.Algorithm)
 }
 
-// Open creates a new local signer.
-func (c *LocalConfig) Open(_ context.Context, s storage.Storage, idTokenValidFor time.Duration, now func() time.Time, logger *slog.Logger) (Signer, error) {
+func (c *LocalConfig) rotationStrategy(idTokenValidFor time.Duration) (rotationStrategy, error) {
 	rotateKeysAfter, err := time.ParseDuration(c.KeysRotationPeriod)
 	if err != nil {
-		return nil, fmt.Errorf("invalid config value %q for local signer rotation period: %v", c.KeysRotationPeriod, err)
+		return rotationStrategy{}, fmt.Errorf("invalid config value %q for local signer rotation period: %v", c.KeysRotationPeriod, err)
 	}
 
 	alg, err := c.signingAlgorithm()
 	if err != nil {
-		return nil, fmt.Errorf("invalid config value %q for local signer algorithm: %v", c.Algorithm, err)
+		return rotationStrategy{}, fmt.Errorf("invalid config value %q for local signer algorithm: %v", c.Algorithm, err)
 	}
 
-	strategy, err := rotationStrategyForAlgorithm(rotateKeysAfter, idTokenValidFor, alg)
+	return rotationStrategyForAlgorithm(rotateKeysAfter, idTokenValidFor, alg)
+}
+
+// Open creates a new local signer.
+func (c *LocalConfig) Open(_ context.Context, s storage.Storage, idTokenValidFor time.Duration, now func() time.Time, logger *slog.Logger) (Signer, error) {
+	strategy, err := c.rotationStrategy(idTokenValidFor)
 	if err != nil {
 		return nil, err
 	}
@@ -55,6 +59,34 @@ func (c *LocalConfig) Open(_ context.Context, s storage.Storage, idTokenValidFor
 		rotator: r,
 		logger:  logger,
 	}, nil
+}
+
+// Purge writes a fresh signing key and drops every verification key in one update,
+// so no token signed before it verifies. It returns the new key ID.
+func (c *LocalConfig) Purge(ctx context.Context, s storage.Storage, now func() time.Time) (string, error) {
+	strategy, err := c.rotationStrategy(0)
+	if err != nil {
+		return "", err
+	}
+	key, err := strategy.key()
+	if err != nil {
+		return "", fmt.Errorf("generate key: %v", err)
+	}
+	priv, pub, err := newJWKPair(key, strategy.algorithm)
+	if err != nil {
+		return "", fmt.Errorf("generate JWK pair: %v", err)
+	}
+	err = s.UpdateKeys(ctx, func(storage.Keys) (storage.Keys, error) {
+		return storage.Keys{
+			SigningKey:    priv,
+			SigningKeyPub: pub,
+			NextRotation:  now().Add(strategy.rotationFrequency),
+		}, nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("update keys: %v", err)
+	}
+	return pub.KeyID, nil
 }
 
 // localSigner signs payloads using keys stored in the Dex storage.

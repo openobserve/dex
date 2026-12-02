@@ -256,3 +256,46 @@ func TestLocalSignerDoesNotRevertSharedKeyAlgorithmBeforeNextRotation(t *testing
 	require.NoError(t, err)
 	requireVerifiedByAnyKey(t, token, jose.ES256, keys, payload)
 }
+
+func TestLocalConfigPurge(t *testing.T) {
+	ctx := context.Background()
+	s := memory.New(slog.New(slog.DiscardHandler))
+	cfg := LocalConfig{KeysRotationPeriod: time.Hour.String()}
+	ls := newTestLocalSigner(t, cfg, s, nil)
+
+	// Rotate twice so the store holds an old verification key as well as a signing key.
+	require.NoError(t, ls.rotator.rotate())
+	ls.rotator.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
+	require.NoError(t, ls.rotator.rotate())
+	before, err := ls.ValidationKeys(ctx)
+	require.NoError(t, err)
+	require.Len(t, before, 2)
+	payload := []byte(`{"sub":"before-purge"}`)
+	oldToken, err := ls.Sign(ctx, payload)
+	require.NoError(t, err)
+
+	kid, err := cfg.Purge(ctx, s, time.Now)
+	require.NoError(t, err)
+
+	after, err := ls.ValidationKeys(ctx)
+	require.NoError(t, err)
+	require.Len(t, after, 1)
+	assert.Equal(t, kid, after[0].KeyID)
+	for _, old := range before {
+		assert.NotEqual(t, old.KeyID, kid)
+	}
+	jws, err := jose.ParseSigned(oldToken, []jose.SignatureAlgorithm{jose.RS256})
+	require.NoError(t, err)
+	_, err = jws.Verify(after[0])
+	require.Error(t, err, "a token signed before the purge must not verify")
+
+	newToken, err := ls.Sign(ctx, payload)
+	require.NoError(t, err)
+	requireVerifiedByAnyKey(t, newToken, jose.RS256, after, payload)
+	// The purge sets the next rotation ahead, so the rotator keeps the new key.
+	ls.rotator.now = time.Now
+	require.NoError(t, ls.rotator.rotate())
+	kept, err := ls.ValidationKeys(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, kid, kept[0].KeyID)
+}

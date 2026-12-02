@@ -16,6 +16,7 @@ func commandRoot() *cobra.Command {
 		},
 	}
 	rootCmd.AddCommand(commandServe())
+	rootCmd.AddCommand(commandKeys())
 	rootCmd.AddCommand(commandVersion())
 	return rootCmd
 }
