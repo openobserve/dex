@@ -108,13 +108,20 @@ func (g *refresh) Authorize(ctx context.Context, req *Request, client storage.Cl
 	// upstream provider: use the claims cached in UserIdentity at the last login
 	// instead of contacting the connector (which may fail if the upstream token
 	// has expired). Otherwise re-read the identity from the connector.
+	//
+	// The connector data is read here, not in freshIdentity: freshIdentity runs
+	// inside the refresh token's storage transaction, and a storage read from
+	// there waits forever on backends with a single connection (SQLite).
+	var connectorData []byte
+	if userIdent == nil {
+		var err error
+		if connectorData, err = g.refreshConnectorData(ctx, refreshToken); err != nil {
+			return nil, &oauth2.Error{Type: oauth2.InvalidRequest, Status: http.StatusInternalServerError}
+		}
+	}
 	freshIdentity := func(ctx context.Context) (connector.Identity, error) {
 		if userIdent != nil {
 			return tokens.IdentityFromClaims(userIdent.Claims), nil
-		}
-		connectorData, err := g.refreshConnectorData(ctx, refreshToken)
-		if err != nil {
-			return connector.Identity{}, err
 		}
 		return g.refreshWithConnector(ctx, conn, connectorData, scopes, tokens.IdentityFromClaims(refreshToken.Claims))
 	}

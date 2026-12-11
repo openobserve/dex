@@ -140,7 +140,9 @@ func ClaimsFromIdentity(identity connector.Identity) storage.Claims {
 //
 // freshIdentity supplies the up-to-date identity. It is invoked inside the
 // storage transaction, and only when a token is actually minted, so the upstream
-// connector is contacted at most once even under concurrent refreshes.
+// connector is contacted at most once even under concurrent refreshes. It must
+// not call storage: on single-connection backends (SQLite) the transaction holds
+// the only connection, so any storage call from it blocks forever.
 func (rt *RefreshStore) Rotate(ctx context.Context, storageToken *storage.RefreshToken, requestToken *internal.RefreshToken, strategy *RefreshStrategy, freshIdentity func(context.Context) (connector.Identity, error)) (string, connector.Identity, error) {
 	var idErr error
 
