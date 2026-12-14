@@ -609,7 +609,7 @@ func (s *Server) handleSignupToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if errType, msg, status := s.checkCaptcha(r, req.CaptchaToken, "signup"); errType != "" {
+		if errType, msg, status := s.checkCaptcha(r, req.CaptchaToken, captchaActionSignup); errType != "" {
 			s.signupErrHelper(w, errType, msg, status)
 			return
 		}
@@ -876,7 +876,7 @@ func (s *Server) handlePasswordResetToken(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		if errType, msg, status := s.checkCaptcha(r, req.CaptchaToken, "password_reset"); errType != "" {
+		if errType, msg, status := s.checkCaptcha(r, req.CaptchaToken, captchaActionPasswordReset); errType != "" {
 			s.passwordResetErrHelper(w, errType, msg, status)
 			return
 		}

@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/dexidp/dex/storage"
+	"github.com/dexidp/dex/storage/sql"
 )
 
 func TestResolveO2Config(t *testing.T) {
@@ -65,4 +66,18 @@ func TestResolveO2ConfigCaptcha(t *testing.T) {
 
 	c = Config{}
 	require.NoError(t, resolveO2Config(&c, slog.New(slog.DiscardHandler)), "captcha stays off without a site key")
+}
+
+func TestValidateCaptchaVerifyURL(t *testing.T) {
+	base := func(verifyURL string) Config {
+		return Config{
+			Issuer:  "http://127.0.0.1:5556/dex",
+			Storage: Storage{Type: "sqlite3", Config: &sql.SQLite3{File: "examples/dex.db"}},
+			Web:     Web{HTTP: "127.0.0.1:5556"},
+			Captcha: Captcha{SiteKey: "site", SecretKey: "secret", VerifyURL: verifyURL},
+		}
+	}
+	require.NoError(t, base("").Validate())
+	require.NoError(t, base("https://challenges.cloudflare.com/turnstile/v0/siteverify").Validate())
+	require.ErrorContains(t, base("http://10.0.0.5/siteverify").Validate(), "must use https")
 }

@@ -153,6 +153,10 @@ func (c Config) Validate() error {
 		}
 	}
 
+	if err := server.ValidateCaptchaVerifyURL(c.Captcha.VerifyURL); err != nil {
+		checkErrors = append(checkErrors, err.Error())
+	}
+
 	if _, err := parseCipherSuites(c.Web.TLSCiphers); err != nil {
 		checkErrors = append(checkErrors, fmt.Sprintf("invalid TLS cipher suites: %v", err))
 	}

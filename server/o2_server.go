@@ -72,7 +72,7 @@ func (s *Server) initO2(c Config, rc resolvedConfig) error {
 		supportedResponseTypes:   rc.responseTypes,
 		supportedGrantTypes:      rc.grantTypes,
 		limits:                   newAuthLimits(rc.now, c.AuthRateLimits),
-		captcha:                  newCaptchaVerifier(c.Captcha),
+		captcha:                  newCaptchaVerifier(c.Captcha, rc.issuerURL.Hostname(), rc.now),
 	}
 
 	resolve := connectors.Resolver(s.storage, s.logger, ConnectorsConfig)

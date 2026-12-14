@@ -17,8 +17,10 @@ type Captcha struct {
 	// SecretKey, or the env var SecretKeyEnv names, is the private key used to verify tokens.
 	SecretKey    string `json:"secretKey"`
 	SecretKeyEnv string `json:"secretKeyEnv"`
-	// VerifyURL overrides Cloudflare's siteverify endpoint.
+	// VerifyURL overrides Cloudflare's siteverify endpoint; https only (http allowed for localhost).
 	VerifyURL string `json:"verifyURL"`
+	// Hostnames are the hosts a token may be solved on; empty means the issuer's host.
+	Hostnames []string `json:"hostnames"`
 	// FailOpen lets sign-up and reset through when Cloudflare cannot be reached. Default false blocks them.
 	FailOpen bool `json:"failOpen"`
 }
@@ -32,7 +34,7 @@ type AuthRateLimits struct {
 }
 
 func (c Captcha) toServer() server.CaptchaConfig {
-	return server.CaptchaConfig{SiteKey: c.SiteKey, SecretKey: c.SecretKey, VerifyURL: c.VerifyURL, FailOpen: c.FailOpen}
+	return server.CaptchaConfig{SiteKey: c.SiteKey, SecretKey: c.SecretKey, VerifyURL: c.VerifyURL, Hostnames: c.Hostnames, FailOpen: c.FailOpen}
 }
 
 func (c AuthRateLimits) toServer() server.AuthRateLimits {

@@ -137,7 +137,11 @@ captcha:
   siteKey: 0x4AAAAAAA...            # public, rendered into the page
   secretKeyEnv: TURNSTILE_SECRET_KEY # or secretKey: ...; the private key used to verify tokens
   failOpen: false                    # true lets sign-up and reset through when Cloudflare is unreachable
+  # hostnames: [auth.example.com]    # hosts a token may be solved on; defaults to the issuer's host
+  # verifyURL: ...                   # https only (http allowed for localhost); redirects are not followed
 ```
+
+Dex checks that siteverify's `hostname` is allowed and that its `action` matches the endpoint (`signup` or `password-reset`). It also refuses a token it has already seen in the last 5 minutes (per replica). Cloudflare's own duplicate check is eventually consistent. Answers for Cloudflare's test keys skip the hostname and action checks.
 
 Without `siteKey` the captcha is off. Cloudflare's test keys (site key `1x00000000000000000000AA` with secret `1x0000000000000000000000000000000AA` always passes, `2x0000000000000000000000000000000AA` always fails) work for local runs.
 
