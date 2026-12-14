@@ -1,6 +1,9 @@
 {{ template "header.html" . }}
 
 <style>
+  /* Smooth cross-fade between the sign-in, email and sign-up pages (Chrome, Safari; others load as before). */
+  @view-transition { navigation: auto; }
+
   * {
     box-sizing: border-box;
   }
@@ -9,18 +12,18 @@
     margin: 0;
     padding: 0;
     height: 100%;
-    overflow: hidden;
+    overflow-x: hidden;
   }
 
   .dex-login-container {
     position: relative;
-    height: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: row;
     font-family: sans-serif;
     overflow: hidden;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
   }
 
   /* Blurred background */
@@ -46,19 +49,24 @@
     max-width: 550px;
     height: auto;
     margin: 0 auto;
-    padding: 2rem;
+    padding: max(2rem, 10vh) 2rem 2rem;
     display: flex;
     flex-direction: column;
     position: relative;
     z-index: 10;
     overflow: visible;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+  }
+
+  /* Short screens: smaller top gap so the longest card still fits. Same on every auth page. */
+  @media (max-height: 820px) {
+    .login-form-section { padding-top: 2rem; }
   }
 
   .login-content-container {
-    width: 100%;
-    max-width: 400px;
+    width: 380px;
+    max-width: 100%;
     margin-top: 0;
   }
 
@@ -66,7 +74,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     width: 100%;
     max-width: 500px;
   }
@@ -74,7 +82,7 @@
   /* Form header */
   .form-header {
     text-align: center;
-    margin-bottom: 2rem;
+    margin-bottom: 1.25rem;
     position: relative;
     z-index: 1;
   }
@@ -83,13 +91,14 @@
     font-size: 1.6rem;
     font-weight: 700;
     color: #1e293b;
-    margin-bottom: 0.5rem;
+    margin-top: 0;
+    margin-bottom: 0;
   }
 
   .form-subtitle {
     color: #475569;
     font-size: 1rem;
-    margin: 0;
+    margin: 0.5rem 0 0;
   }
 
   /* Light blue bordered panel */
@@ -104,6 +113,7 @@
     width: 100%;
     box-sizing: border-box;
   }
+
 
   .modern-bordered-panel::before {
     content: '';
@@ -158,9 +168,23 @@
     border: 1px solid rgba(59, 130, 246, 0.35);
     border-radius: 6px;
     margin-bottom: 1rem;
-    margin-top: 0.5rem;
+    margin-top: 0;
     text-align: center;
     font-size: clamp(12px, 2.5vw, 14px);
+  }
+
+  .signup-consent {
+    margin: 1rem 0 0;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #475569;
+  }
+
+  .signup-consent a {
+    color: #1e40af;
+    font-weight: 600;
+    white-space: nowrap;
   }
 
   #login-buttons {
@@ -202,14 +226,9 @@
   .page-footer {
     text-align: center;
     padding: 1rem;
-    margin-top: 2rem;
+    margin-top: 1rem;
     flex-shrink: 0;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
     width: 100%;
-    z-index: 10;
   }
 
   .page-footer > div {
@@ -248,12 +267,15 @@
     .dex-login-container {
       flex-direction: column;
       min-height: 100vh;
+      justify-content: flex-start;
+      align-items: stretch;
     }
 
     .login-form-section {
       flex: none;
       min-height: 60vh;
       padding: 1rem;
+      width: 100%;
     }
 
     .login-content-container {
@@ -301,7 +323,8 @@
         {{ end }}
         <div class="form-header">
           {{ if .SignupMode }}
-          <h2 class="form-title">Create your OpenObserve account</h2>
+          <h2 class="form-title">Sign up for OpenObserve</h2>
+          <p class="form-subtitle">Choose how you want to sign up.</p>
           {{ else }}
           <h2 class="form-title">Sign in to OpenObserve</h2>
           {{ end }}
@@ -322,13 +345,20 @@
                   {{- if eq $c.ID "casdoor" }}
                   <span class="dex-btn-text" style="flex: 1;">Sign In / Sign Up with Email</span>
                   {{- else }}
-                  <span class="dex-btn-text" style="flex: 1;">Continue with {{ $c.Name }}</span>
+                  <span class="dex-btn-text" style="flex: 1;">{{ if $.SignupMode }}Sign up{{ else }}Continue{{ end }} with {{ $c.Name }}</span>
                   {{- end }}
                 </button>
               </a>
             </div>
           {{ end }}
         </div>
+        {{ if .SignupMode }}
+        <p class="signup-consent">
+          By creating an account, you agree to the
+          <a href="{{ "terms_of_use" | extra }}" target="_blank" rel="noopener">Terms of Use</a> and
+          <a href="{{ "privacy_policy" | extra }}" target="_blank" rel="noopener">Privacy Policy</a>.
+        </p>
+        {{ end }}
       </div>
 
       <!-- Footer -->

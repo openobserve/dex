@@ -656,8 +656,7 @@ func (s *Server) handleSignupToken(w http.ResponseWriter, r *http.Request) {
 		}
 		s.limits.wrongCodes.reset(limitKey(req.Email))
 
-		body := fmt.Sprintf("Hello,<br/>The email validation code for signup to Openobserve is<br/><h2>%s</h2><br/>Please enter it in the signup form before submitting.<br/>This code is valid for 5 minutes.<br/>Regards,<br/>Openobserve Team.", token)
-		err = sendEmail(s, req.Email, "Email validation Token for Openobserve", body)
+		err = sendCodeEmail(s, req.Email, signupCodeEmail, token, 5)
 		if err != nil {
 			s.logger.ErrorContext(ctx, "failed to send token email", "err", err)
 			s.signupErrHelper(w, "server_error", "We couldn't send the code. Try again in a minute.", http.StatusBadGateway)
@@ -918,8 +917,7 @@ func (s *Server) handlePasswordResetToken(w http.ResponseWriter, r *http.Request
 		}
 		s.limits.wrongCodes.reset(limitKey(req.Email))
 
-		body := fmt.Sprintf("Hello,<br/>The email validation code for password reset to Openobserve is<br/><h2>%s</h2><br/>Please enter it in the password reset form before submitting.<br/>This code is valid for 5 minutes.<br/>Regards,<br/>Openobserve Team.", token)
-		err = sendEmail(s, req.Email, "Password reset Token for Openobserve", body)
+		err = sendCodeEmail(s, req.Email, resetCodeEmail, token, 5)
 		if err != nil {
 			s.logger.ErrorContext(ctx, "failed to send password reset token email", "err", err)
 			s.passwordResetErrHelper(w, "invalid_request", "Method not allowed", http.StatusMethodNotAllowed)

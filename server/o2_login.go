@@ -6,6 +6,7 @@ package server
 
 import (
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"path"
@@ -85,6 +86,10 @@ func (s *Server) handlePasswordLogin(w http.ResponseWriter, r *http.Request) {
 	resetPasswordPath := fmt.Sprintf("%s?%s", s.absPath("/password_reset"), query.Encode())
 	loginPath := fmt.Sprintf("%s?%s", r.URL.Path, query.Encode())
 	tabs := s.authTabs(r.URL.Path, query)
+	if tabs.SignupMode && backLink != "" {
+		// Create account skips the provider list, so Sign in goes back to it.
+		tabs.SignInURL = template.URL(withoutScreenHint(backLink))
+	}
 
 	switch r.Method {
 	case http.MethodGet:
