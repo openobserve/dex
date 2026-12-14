@@ -60,12 +60,30 @@ type authLimits struct {
 	checkIP         *rateLimiter
 }
 
-func newAuthLimits(now func() time.Time) *authLimits {
+// AuthRateLimits overrides the sign-up and password-reset limits per 15 minute window; zero keeps the default (fork).
+// Sign-up and password reset share each budget.
+type AuthRateLimits struct {
+	// CodeSendPerIP and CodeSendPerEmail cap verification emails (/signup-token, /reset-token).
+	CodeSendPerIP    int
+	CodeSendPerEmail int
+	// SubmitPerIP and SubmitPerEmail cap form submissions (/signup, /password_reset).
+	SubmitPerIP    int
+	SubmitPerEmail int
+}
+
+func orDefault(v, def int) int {
+	if v > 0 {
+		return v
+	}
+	return def
+}
+
+func newAuthLimits(now func() time.Time, c AuthRateLimits) *authLimits {
 	return &authLimits{
-		codeSendEmail:   newRateLimiter(now, codeSendPerEmail, codeSendWindow),
-		codeSendIP:      newRateLimiter(now, codeSendPerIP, codeSendWindow),
-		codeVerifyEmail: newRateLimiter(now, codeVerifyPerEmail, codeVerifyWindow),
-		codeVerifyIP:    newRateLimiter(now, codeVerifyPerIP, codeVerifyWindow),
+		codeSendEmail:   newRateLimiter(now, orDefault(c.CodeSendPerEmail, codeSendPerEmail), codeSendWindow),
+		codeSendIP:      newRateLimiter(now, orDefault(c.CodeSendPerIP, codeSendPerIP), codeSendWindow),
+		codeVerifyEmail: newRateLimiter(now, orDefault(c.SubmitPerEmail, codeVerifyPerEmail), codeVerifyWindow),
+		codeVerifyIP:    newRateLimiter(now, orDefault(c.SubmitPerIP, codeVerifyPerIP), codeVerifyWindow),
 		wrongCodes:      newFailureCounter(now, maxWrongCodes, wrongCodesTTL),
 		loginAccount:    newFailureCounter(now, loginFailuresPerAccount, loginLockout),
 		loginIP:         newRateLimiter(now, loginFailuresPerIP, loginIPWindow),
@@ -73,11 +91,15 @@ func newAuthLimits(now func() time.Time) *authLimits {
 	}
 }
 
-// allowCodeSend counts one verification email for the client and the address.
-func (l *authLimits) allowCodeSend(r *http.Request, email string) (time.Duration, bool) {
-	if wait, ok := l.codeSendIP.allow(clientIP(r)); !ok {
-		return wait, false
-	}
+// allowCodeSendIP counts one verification email request for the client. It runs before the
+// captcha so a flood from one address never reaches Cloudflare.
+func (l *authLimits) allowCodeSendIP(r *http.Request) (time.Duration, bool) {
+	return l.codeSendIP.allow(clientIP(r))
+}
+
+// allowCodeSendEmail counts one verification email for the address. It runs after the captcha
+// so bots cannot use up a real user's budget and lock them out of sign-up or reset.
+func (l *authLimits) allowCodeSendEmail(email string) (time.Duration, bool) {
 	return l.codeSendEmail.allow(limitKey(email))
 }
 

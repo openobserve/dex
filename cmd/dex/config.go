@@ -86,6 +86,12 @@ type Config struct {
 	RegistrationToken    string `json:"registrationToken"`
 	RegistrationTokenEnv string `json:"registrationTokenEnv"`
 
+	// Captcha puts Cloudflare Turnstile on the sign-up and password-reset email steps; off without a siteKey.
+	Captcha Captcha `json:"captcha"`
+
+	// AuthRateLimits overrides the sign-up and password-reset rate limits; unset fields keep the defaults.
+	AuthRateLimits AuthRateLimits `json:"authRateLimits"`
+
 	HiddenConnectors []string                  `json:"hiddenConnectors"`
 	DomainConnectors []DomainSpecificConnector `json:"domainConnectors"`
 
@@ -120,6 +126,9 @@ func (c Config) Validate() error {
 		{c.EnableSignup && (c.SmtpHost == "" || c.SmtpUser == "" || c.SmtpPassword == "" || c.SmtpSender == ""), "cannot enable signup with empty smtp credentials"},
 		{c.EnableEmailValidation && c.EmailValidationServerUrl == "", "cannot enable email validation without email validation url"},
 		{c.RegistrationToken != "" && c.RegistrationTokenEnv != "", "registrationToken and registrationTokenEnv fields are exclusive"},
+		{c.Captcha.SecretKey != "" && c.Captcha.SecretKeyEnv != "", "captcha.secretKey and captcha.secretKeyEnv fields are exclusive"},
+		{c.Captcha.SiteKey == "" && (c.Captcha.SecretKey != "" || c.Captcha.SecretKeyEnv != ""), "captcha secret set without captcha.siteKey"},
+		{c.AuthRateLimits.CodeSendPerIP < 0 || c.AuthRateLimits.CodeSendPerEmail < 0 || c.AuthRateLimits.SubmitPerIP < 0 || c.AuthRateLimits.SubmitPerEmail < 0, "authRateLimits values cannot be negative"},
 		{c.Storage.Config == nil, "no storage supplied in config file"},
 		{c.Web.HTTP == "" && c.Web.HTTPS == "", "must supply a HTTP/HTTPS  address to listen on"},
 		{c.Web.HTTPS != "" && c.Web.TLSCert == "", "no cert specified for HTTPS"},
@@ -142,6 +151,10 @@ func (c Config) Validate() error {
 		if check.bad {
 			checkErrors = append(checkErrors, check.errMsg)
 		}
+	}
+
+	if err := server.ValidateCaptchaVerifyURL(c.Captcha.VerifyURL); err != nil {
+		checkErrors = append(checkErrors, err.Error())
 	}
 
 	if _, err := parseCipherSuites(c.Web.TLSCiphers); err != nil {

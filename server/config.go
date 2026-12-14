@@ -91,6 +91,12 @@ type Config struct {
 	EnableEmailValidation    bool
 	EmailValidationServerUrl string
 
+	// Captcha puts Cloudflare Turnstile on the sign-up and password-reset email steps (fork).
+	Captcha CaptchaConfig
+
+	// AuthRateLimits overrides the sign-up and password-reset rate limits (fork).
+	AuthRateLimits AuthRateLimits
+
 	// RegistrationToken, when set, is the bearer token /register requires; empty allows open dynamic client registration (fork).
 	RegistrationToken string
 
@@ -316,5 +322,7 @@ func webConfig(c *Config) templates.Config {
 		Issuer:    c.Web.Issuer,
 		Theme:     c.Web.Theme,
 		Extra:     c.Web.Extra,
+
+		CaptchaSiteKey: c.Captcha.SiteKey,
 	}
 }

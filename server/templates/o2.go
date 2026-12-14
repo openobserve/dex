@@ -34,6 +34,7 @@ var o2RequiredTmpls = []string{
 type o2Templates struct {
 	signupTmpl        *template.Template
 	passwordResetTmpl *template.Template
+	captchaSiteKey    string
 }
 
 // AuthTabs drives the "Sign in | Create account" switch on the chooser and the email step.
@@ -178,7 +179,9 @@ func (t *Templates) Signup(r *http.Request, w http.ResponseWriter, postURL, last
 		Invalid    bool
 		Error      string
 		ReqPath    string
-	}{postURL, backLink, WithoutScreenHint(backLink), lastEmail, lastUsername, firstName, lastName, csrf, lastWasInvalid, errorMsg, r.URL.Path}
+		// CaptchaSiteKey is empty when Turnstile is off.
+		CaptchaSiteKey string
+	}{postURL, backLink, WithoutScreenHint(backLink), lastEmail, lastUsername, firstName, lastName, csrf, lastWasInvalid, errorMsg, r.URL.Path, t.captchaSiteKey}
 	return renderTemplate(w, t.signupTmpl, data)
 }
 
@@ -195,6 +198,8 @@ func (t *Templates) PasswordReset(r *http.Request, w http.ResponseWriter, postUR
 		Invalid  bool
 		Error    string
 		ReqPath  string
-	}{postURL, backLink, lastEmail, lastWasInvalid, errorMsg, r.URL.Path}
+		// CaptchaSiteKey is empty when Turnstile is off.
+		CaptchaSiteKey string
+	}{postURL, backLink, lastEmail, lastWasInvalid, errorMsg, r.URL.Path, t.captchaSiteKey}
 	return renderTemplate(w, t.passwordResetTmpl, data)
 }

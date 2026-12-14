@@ -45,6 +45,8 @@ type passwordResetRequest struct {
 
 type signupTokenRequest struct {
 	Email string `json:"email"`
+	// CaptchaToken is the Turnstile token; required only when the captcha is on.
+	CaptchaToken string `json:"captchaToken,omitempty"`
 }
 
 // signupResponse represents a user signup response
@@ -600,8 +602,20 @@ func (s *Server) handleSignupToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if wait, ok := s.limits.allowCodeSend(r, req.Email); !ok {
-			s.logger.WarnContext(ctx, "signup code rate limited", "email", req.Email, "client_ip", clientIP(r))
+		if wait, ok := s.limits.allowCodeSendIP(r); !ok {
+			s.logger.WarnContext(ctx, "signup code rate limited", "email", req.Email, "client_ip", clientIP(r), "scope", "ip")
+			setRetryAfter(w, wait)
+			s.signupErrHelper(w, rateLimitedError, tooManyAttemptsMessage(wait), http.StatusTooManyRequests)
+			return
+		}
+
+		if errType, msg, status := s.checkCaptcha(r, req.CaptchaToken, captchaActionSignup); errType != "" {
+			s.signupErrHelper(w, errType, msg, status)
+			return
+		}
+
+		if wait, ok := s.limits.allowCodeSendEmail(req.Email); !ok {
+			s.logger.WarnContext(ctx, "signup code rate limited", "email", req.Email, "client_ip", clientIP(r), "scope", "email")
 			setRetryAfter(w, wait)
 			s.signupErrHelper(w, rateLimitedError, tooManyAttemptsMessage(wait), http.StatusTooManyRequests)
 			return
@@ -855,8 +869,20 @@ func (s *Server) handlePasswordResetToken(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		if wait, ok := s.limits.allowCodeSend(r, req.Email); !ok {
-			s.logger.WarnContext(ctx, "password reset code rate limited", "email", req.Email, "client_ip", clientIP(r))
+		if wait, ok := s.limits.allowCodeSendIP(r); !ok {
+			s.logger.WarnContext(ctx, "password reset code rate limited", "email", req.Email, "client_ip", clientIP(r), "scope", "ip")
+			setRetryAfter(w, wait)
+			s.passwordResetErrHelper(w, rateLimitedError, tooManyAttemptsMessage(wait), http.StatusTooManyRequests)
+			return
+		}
+
+		if errType, msg, status := s.checkCaptcha(r, req.CaptchaToken, captchaActionPasswordReset); errType != "" {
+			s.passwordResetErrHelper(w, errType, msg, status)
+			return
+		}
+
+		if wait, ok := s.limits.allowCodeSendEmail(req.Email); !ok {
+			s.logger.WarnContext(ctx, "password reset code rate limited", "email", req.Email, "client_ip", clientIP(r), "scope", "email")
 			setRetryAfter(w, wait)
 			s.passwordResetErrHelper(w, rateLimitedError, tooManyAttemptsMessage(wait), http.StatusTooManyRequests)
 			return
