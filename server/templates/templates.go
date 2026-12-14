@@ -68,6 +68,9 @@ type Config struct {
 	Theme     string
 	IssuerURL string
 	Extra     map[string]string
+
+	// CaptchaSiteKey turns on the Turnstile widget on the sign-up and password-reset pages (fork).
+	CaptchaSiteKey string
 }
 
 func getFuncMap(c Config) (template.FuncMap, error) {
@@ -193,6 +196,7 @@ func loadTemplates(c Config, templatesDir string) (*Templates, error) {
 		o2Templates: o2Templates{
 			signupTmpl:        tmpls.Lookup(tmplSignup),
 			passwordResetTmpl: tmpls.Lookup(tmplPasswordReset),
+			captchaSiteKey:    c.CaptchaSiteKey,
 		},
 	}, nil
 }

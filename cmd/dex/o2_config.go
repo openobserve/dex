@@ -6,8 +6,38 @@ import (
 	"os"
 	"slices"
 
+	"github.com/dexidp/dex/server"
 	"github.com/dexidp/dex/storage"
 )
+
+// Captcha configures Cloudflare Turnstile on the sign-up and password-reset pages.
+type Captcha struct {
+	// SiteKey is the public Turnstile key rendered into the page; empty turns the captcha off.
+	SiteKey string `json:"siteKey"`
+	// SecretKey, or the env var SecretKeyEnv names, is the private key used to verify tokens.
+	SecretKey    string `json:"secretKey"`
+	SecretKeyEnv string `json:"secretKeyEnv"`
+	// VerifyURL overrides Cloudflare's siteverify endpoint.
+	VerifyURL string `json:"verifyURL"`
+	// FailOpen lets sign-up and reset through when Cloudflare cannot be reached. Default false blocks them.
+	FailOpen bool `json:"failOpen"`
+}
+
+// AuthRateLimits overrides the sign-up and password-reset limits per 15 minute window.
+type AuthRateLimits struct {
+	CodeSendPerIP    int `json:"codeSendPerIP"`
+	CodeSendPerEmail int `json:"codeSendPerEmail"`
+	SubmitPerIP      int `json:"submitPerIP"`
+	SubmitPerEmail   int `json:"submitPerEmail"`
+}
+
+func (c Captcha) toServer() server.CaptchaConfig {
+	return server.CaptchaConfig{SiteKey: c.SiteKey, SecretKey: c.SecretKey, VerifyURL: c.VerifyURL, FailOpen: c.FailOpen}
+}
+
+func (c AuthRateLimits) toServer() server.AuthRateLimits {
+	return server.AuthRateLimits(c)
+}
 
 // resolveO2Config resolves the fork's env-backed settings and checks the ones that
 // refer to static clients. It runs after the static client IDs are resolved.
@@ -20,6 +50,16 @@ func resolveO2Config(c *Config, logger *slog.Logger) error {
 	}
 	if c.RegistrationToken != "" {
 		logger.Info("config client registration enabled with an initial access token")
+	}
+
+	if c.Captcha.SecretKeyEnv != "" {
+		c.Captcha.SecretKey = os.Getenv(c.Captcha.SecretKeyEnv)
+	}
+	if c.Captcha.SiteKey != "" {
+		if c.Captcha.SecretKey == "" {
+			return fmt.Errorf("invalid config: captcha.siteKey is set but the captcha secret key is empty (secretKeyEnv %q)", c.Captcha.SecretKeyEnv)
+		}
+		logger.Info("config captcha enabled on sign-up and password reset", "provider", "turnstile", "fail_open", c.Captcha.FailOpen)
 	}
 
 	for _, id := range c.OAuth2.SkipApprovalForClients {

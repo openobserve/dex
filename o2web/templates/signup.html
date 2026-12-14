@@ -302,6 +302,10 @@
     white-space: nowrap;
   }
 
+  .captcha-widget:not(:empty) {
+    margin-top: 8px;
+  }
+
   .token-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -607,6 +611,7 @@
             </div>
             <span class="success-text" id="token-status" style="display: none;"></span>
             <span class="error-text" id="token-error" style="display: none;"></span>
+            {{ if .CaptchaSiteKey }}<div id="captcha" class="captcha-widget" data-sitekey="{{ .CaptchaSiteKey }}" data-action="signup"></div>{{ end }}
           </div>
 
           <input tabindex="6" readonly hidden id="csrf" name="csrf" type="text" style="display: none;"{{ if .Csrf }} value="{{ .Csrf }}"{{ end }} />
@@ -651,6 +656,7 @@
   </div>
 </div>
 
+<script src="{{ url .ReqPath "static/captcha.js" }}"></script>
 <script type="text/javascript">
   document.getElementById('year').innerHTML = new Date().getFullYear();
 
@@ -747,7 +753,8 @@
   // Errors about the address belong under the email; delivery failures belong under the code.
   function showSendError(status, body) {
     const message = (body && body.error_description) || "We couldn't send the code. Try again in a minute.";
-    if (status === 400 || status === 409) {
+    const captchaError = body && typeof body.error === 'string' && body.error.startsWith('captcha');
+    if (!captchaError && (status === 400 || status === 409)) {
       showError('email', message);
       if (!emailInput.readOnly) emailInput.focus();
     } else {
@@ -766,11 +773,12 @@
     tokenBtn.disabled = true;
     tokenBtn.textContent = 'Sending...';
 
-    fetch("signup-token", {
+    o2Captcha.token()
+    .then((captchaToken) => fetch("signup-token", {
       method: "POST",
       headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email })
-    })
+      body: JSON.stringify({ email: email, captchaToken: captchaToken })
+    }))
     .then((r) => r.json().catch(() => ({})).then((body) => ({ status: r.status, ok: r.ok, body: body })))
     .then(({ status, ok, body }) => {
       if (!ok || body.error || !body.csrfToken) {
@@ -783,9 +791,9 @@
       setTokenStatus(`We sent a 6-digit code to ${email}.`);
       startResendCooldown();
     })
-    .catch(() => {
+    .catch((err) => {
       resetTokenBtn();
-      showError('token', "We couldn't send the code. Try again in a minute.");
+      showError('token', err && err.captcha ? err.message : "We couldn't send the code. Try again in a minute.");
     });
   }
 

@@ -51,6 +51,9 @@ type o2Server struct {
 	DomainConnectors []DomainSpecificConnector
 
 	limits *authLimits
+
+	// captcha is nil when Turnstile is off.
+	captcha *captchaVerifier
 }
 
 // initO2 copies the fork's settings from c and opens the domain connectors.
@@ -68,7 +71,8 @@ func (s *Server) initO2(c Config, rc resolvedConfig) error {
 		registrationToken:        c.RegistrationToken,
 		supportedResponseTypes:   rc.responseTypes,
 		supportedGrantTypes:      rc.grantTypes,
-		limits:                   newAuthLimits(rc.now),
+		limits:                   newAuthLimits(rc.now, c.AuthRateLimits),
+		captcha:                  newCaptchaVerifier(c.Captcha),
 	}
 
 	resolve := connectors.Resolver(s.storage, s.logger, ConnectorsConfig)

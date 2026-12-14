@@ -128,6 +128,31 @@ enablePasswordDB: true  # Required
 enableSignup: true      # Enables signup
 ```
 
+### Captcha (Cloudflare Turnstile)
+
+When a site key is set, `/signup-token` and `/reset-token` (the steps that email a code) require a Turnstile token. The widget stays hidden unless Cloudflare wants the visitor to click a checkbox.
+
+```yaml
+captcha:
+  siteKey: 0x4AAAAAAA...            # public, rendered into the page
+  secretKeyEnv: TURNSTILE_SECRET_KEY # or secretKey: ...; the private key used to verify tokens
+  failOpen: false                    # true lets sign-up and reset through when Cloudflare is unreachable
+```
+
+Without `siteKey` the captcha is off. Cloudflare's test keys (site key `1x00000000000000000000AA` with secret `1x0000000000000000000000000000000AA` always passes, `2x0000000000000000000000000000000AA` always fails) work for local runs.
+
+### Rate limits
+
+Per 15-minute window, sign-up and password reset share each budget; unset values keep the defaults. Counters are in memory per replica. Behind a load balancer, set `web.clientRemoteIP.header` and `trustedProxies`, or every user shares the proxy's IP.
+
+```yaml
+authRateLimits:
+  codeSendPerIP: 20     # code emails per client IP
+  codeSendPerEmail: 5   # code emails per address
+  submitPerIP: 30       # sign-up / reset submissions per client IP
+  submitPerEmail: 10    # sign-up / reset submissions per address
+```
+
 ### API Endpoint
 
 **Create a new user:**

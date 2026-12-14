@@ -51,3 +51,18 @@ func TestResolveO2Config(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveO2ConfigCaptcha(t *testing.T) {
+	t.Setenv("DEX_TEST_TURNSTILE_SECRET", "secret-from-env")
+	t.Setenv("DEX_TEST_TURNSTILE_EMPTY", "")
+
+	c := Config{Captcha: Captcha{SiteKey: "site", SecretKeyEnv: "DEX_TEST_TURNSTILE_SECRET"}}
+	require.NoError(t, resolveO2Config(&c, slog.New(slog.DiscardHandler)))
+	require.Equal(t, "secret-from-env", c.Captcha.SecretKey)
+
+	c = Config{Captcha: Captcha{SiteKey: "site", SecretKeyEnv: "DEX_TEST_TURNSTILE_EMPTY"}}
+	require.ErrorContains(t, resolveO2Config(&c, slog.New(slog.DiscardHandler)), "captcha secret key is empty")
+
+	c = Config{}
+	require.NoError(t, resolveO2Config(&c, slog.New(slog.DiscardHandler)), "captcha stays off without a site key")
+}

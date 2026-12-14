@@ -407,6 +407,8 @@ func runServe(options serveOptions) error {
 		SmtpPassword:               c.SmtpPassword,
 		EnableEmailValidation:      c.EnableEmailValidation,
 		EmailValidationServerUrl:   c.EmailValidationServerUrl,
+		Captcha:                    c.Captcha.toServer(),
+		AuthRateLimits:             c.AuthRateLimits.toServer(),
 		Headers:                    c.Web.Headers.ToHTTPHeader(),
 		AllowedOrigins:             c.Web.AllowedOrigins,
 		AllowedHeaders:             c.Web.AllowedHeaders,
