@@ -29,7 +29,7 @@ func TestCodeEmailPutsCodeInSubjectAndCarriesBothLogos(t *testing.T) {
 			"Content-Type: text/html",
 			"Content-Id: <logo-light.png>",
 			"Content-Id: <logo-dark.png>",
-			"Site: auth.example.com",
+			"URL: auth.example.com",
 		} {
 			if !strings.Contains(raw, want) {
 				t.Errorf("%v: message lacks %q", tc.kind, want)
