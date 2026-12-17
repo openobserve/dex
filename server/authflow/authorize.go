@@ -186,6 +186,16 @@ func (h *Handler) handleAuthorization(w http.ResponseWriter, r *http.Request) {
 
 	signupPath := fmt.Sprintf("%s?%s", h.IssuerURL.AbsPath("/signup"), r.Form.Encode())
 	tabs := templates.NewAuthTabs(h.EnableSignup, h.IssuerURL.AbsPath("/auth"), r.Form)
+	// Create account is email only, so skip the provider list and open the email step.
+	if tabs.SignupMode {
+		for _, c := range visibleConnectors {
+			if c.Type == conns.LocalConnector {
+				connURL.Path = h.IssuerURL.AbsPath("/auth", url.PathEscape(c.ID))
+				http.Redirect(w, r, connURL.String(), http.StatusFound)
+				return
+			}
+		}
+	}
 	if err := h.Templates.LoginO2(r, w, connectorInfos, tabs, signupPath, h.EnableSignup); err != nil {
 		h.Logger.ErrorContext(r.Context(), "server template error", "err", err)
 	}

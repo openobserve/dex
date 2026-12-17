@@ -774,11 +774,14 @@ func TestHandleAuthorizationSignupTab(t *testing.T) {
 	require.Contains(t, signIn, "Sign in to OpenObserve")
 	require.Contains(t, signIn, `href="/auth/local?client_id=x&amp;redirect_uri=https%3A%2F%2Fapp.example%2Fcb&amp;response_type=code&amp;scope=openid&amp;state=abc"`)
 
-	signup := render("client_id=x&redirect_uri=" + url.QueryEscape("https://app.example/cb") + "&response_type=code&scope=openid&state=abc&screen_hint=signup")
-	require.Contains(t, signup, "Create your OpenObserve account")
-	require.Contains(t, signup, "Email sign-up needs a")
-	require.Contains(t, signup, `href="/auth/local?client_id=x&amp;redirect_uri=https%3A%2F%2Fapp.example%2Fcb&amp;response_type=code&amp;scope=openid&amp;screen_hint=signup&amp;state=abc"`, "sign-up by email must go through the local connector so a dex auth request exists")
-	require.Contains(t, signup, `href="/auth/mock?client_id=x&amp;redirect_uri=https%3A%2F%2Fapp.example%2Fcb&amp;response_type=code&amp;scope=openid&amp;screen_hint=signup&amp;state=abc"`)
+	require.NotContains(t, signIn, "Sign up with")
+	require.NotContains(t, signIn, "By creating an account")
+
+	// Create account is email only: it skips the provider list and opens the email step.
+	rr := httptest.NewRecorder()
+	s.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/auth?client_id=x&redirect_uri="+url.QueryEscape("https://app.example/cb")+"&response_type=code&scope=openid&state=abc&screen_hint=signup", nil))
+	require.Equal(t, http.StatusFound, rr.Code)
+	require.Equal(t, "/auth/local?client_id=x&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&response_type=code&scope=openid&screen_hint=signup&state=abc", rr.Header().Get("Location"), "sign-up by email must go through the local connector so a dex auth request exists")
 }
 
 func TestCheckHandlerPersonalEmail(t *testing.T) {
@@ -836,7 +839,7 @@ func TestCheckHandlerPersonalEmail(t *testing.T) {
 	personalSignup := postSignup("jane@gmail.com")
 	require.Equal(t, http.StatusOK, personalSignup.Code)
 	require.Contains(t, personalSignup.Body.String(), "Personal email addresses like")
-	require.Contains(t, personalSignup.Body.String(), "Create your OpenObserve account")
+	require.Contains(t, personalSignup.Body.String(), "Sign up for OpenObserve")
 	require.NotContains(t, personalSignup.Body.String(), `name="password"`)
 
 	workSignup := postSignup("jane@acme.example")
@@ -882,7 +885,7 @@ func TestCheckHandlerSignupIntent(t *testing.T) {
 		require.Contains(t, body, `value="returning@acme.example"`)
 		require.Contains(t, body, "You already have an account with <strong>returning@acme.example</strong>. Enter your password to sign in.")
 		require.Contains(t, body, "Sign in to OpenObserve")
-		require.NotContains(t, body, "Create your OpenObserve account")
+		require.NotContains(t, body, "Sign up for OpenObserve")
 		require.Contains(t, body, `action="/auth/local/login?back=&amp;org=acme&amp;state=test"`, "the password step must post as a plain sign-in")
 		require.NotContains(t, body, "There's no password account for")
 	})
@@ -919,11 +922,25 @@ func TestPasswordSignupTabPostsToAccountCheck(t *testing.T) {
 	s.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/auth/local/login?state=test&back=&screen_hint=signup", nil))
 	require.Equal(t, http.StatusOK, rr.Code)
 	body := rr.Body.String()
-	require.Contains(t, body, "Create your OpenObserve account")
+	require.Contains(t, body, "Sign up for OpenObserve")
 	require.Contains(t, body, `action="/check-handler?back=&amp;screen_hint=signup&amp;state=test"`)
 	require.NotContains(t, body, "data-signup-url")
 	require.NotContains(t, body, "dataset.signupUrl")
 	require.NotContains(t, body, "window.location.href")
+}
+
+func TestPasswordSignupTabLinksSignInToChooser(t *testing.T) {
+	httpServer, s := newO2WebSignupServer(t)
+	defer httpServer.Close()
+	require.NoError(t, s.storage.CreateConnector(t.Context(), storage.Connector{ID: "local", Type: connectors.LocalConnector, Name: "Email"}))
+
+	back := url.QueryEscape("/auth?client_id=x&screen_hint=signup")
+	rr := httptest.NewRecorder()
+	s.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/auth/local/login?state=test&screen_hint=signup&back="+back, nil))
+	require.Equal(t, http.StatusOK, rr.Code)
+	body := rr.Body.String()
+	require.Contains(t, body, `href="/auth?client_id=x"`, "Sign in must go back to the provider list without the sign-up hint")
+	require.NotContains(t, body, "Select login method", "sign-up is email only, so there is no other method to pick")
 }
 
 func TestHiddenConnectorSkippedOnChooser(t *testing.T) {

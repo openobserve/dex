@@ -1,5 +1,8 @@
 {{ template "header.html" . }}
 <style>
+  /* Smooth cross-fade between the sign-in, email and sign-up pages (Chrome, Safari; others load as before). */
+  @view-transition { navigation: auto; }
+
   * {
     box-sizing: border-box;
   }
@@ -8,18 +11,18 @@
     margin: 0;
     padding: 0;
     height: 100%;
-    overflow: hidden;
+    overflow-x: hidden;
   }
 
   .dex-login-container {
     position: relative;
-    height: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: row;
     font-family: sans-serif;
     overflow: hidden;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
   }
 
   /* Blurred background */
@@ -33,7 +36,7 @@
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    filter: blur(4px) brightness(0.5);
+    filter: blur(2px) brightness(0.5);
     transform: scale(1.1);
     z-index: 1;
   }
@@ -45,21 +48,24 @@
     max-width: 800px;
     height: auto;
     margin: 0 auto;
-    padding: 2rem;
+    padding: max(2rem, 10vh) 2rem 2rem;
     display: flex;
     flex-direction: column;
     position: relative;
     z-index: 10;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: visible;
     align-items: center;
-    justify-content: center;
-    max-height: 100vh;
+    justify-content: flex-start;
+  }
+
+  /* Short screens: smaller top gap so the longest card still fits. Same on every auth page. */
+  @media (max-height: 820px) {
+    .login-form-section { padding-top: 2rem; }
   }
 
   .login-content-container {
     width: 380px;
-    max-width: 380px;
+    max-width: 100%;
     margin-top: 0;
   }
 
@@ -67,7 +73,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     width: 100%;
     max-width: 560px;
   }
@@ -81,10 +87,11 @@
   }
 
   .form-title {
-    font-size: 1.5rem;
+    font-size: 1.6rem;
     font-weight: 700;
     color: #1e293b;
-    margin-bottom: 0.25rem;
+    margin-top: 0;
+    margin-bottom: 0;
   }
 
   .form-subtitle {
@@ -98,12 +105,57 @@
     position: relative;
     border: 1px solid rgba(59, 130, 246, 0.3);
     border-radius: 16px;
-    padding: 1.5rem 1rem;
+    padding: 2rem 1.5rem;
     background: rgba(219, 234, 254, 0.95);
     backdrop-filter: blur(20px);
     box-shadow: 0 25px 70px rgba(0, 0, 0, 0.3), 0 0 1px rgba(59, 130, 246, 0.4);
     width: 100%;
     box-sizing: border-box;
+  }
+
+  .auth-tabs {
+    display: flex;
+    align-self: stretch;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 1.5rem;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    border-radius: 10px;
+    background: rgba(239, 246, 255, 0.6);
+  }
+
+  .auth-tab {
+    flex: 1;
+    white-space: nowrap;
+    padding: 8px 12px;
+    border-radius: 7px;
+    text-align: center;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    color: #475569;
+    transition: all 0.2s ease;
+  }
+
+  .auth-tab:hover { color: #1e293b; }
+
+  .auth-tab.active {
+    background: #ffffff;
+    color: #1e293b;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(59, 130, 246, 0.25);
+  }
+
+  .official-email-note {
+    background: rgba(37, 99, 235, 0.12);
+    color: #1e40af;
+    padding: 0.75rem;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    text-align: center;
+    font-size: 13px;
+    align-self: stretch;
   }
 
   .modern-bordered-panel::before {
@@ -337,6 +389,28 @@
     text-decoration: underline;
   }
 
+  /* Coming from the email step, the rest of the form unfolds under the email field. */
+  .signup-reveal { display: grid; grid-template-rows: 1fr; }
+  .signup-reveal-inner { min-height: 0; }
+  .signup-reveal-animate { animation: signup-unfold 220ms ease-out; }
+  .signup-reveal-animate > .signup-reveal-inner { animation: signup-clip 220ms; }
+  @keyframes signup-unfold {
+    from { grid-template-rows: 0fr; opacity: 0; }
+    to { grid-template-rows: 1fr; opacity: 1; }
+  }
+  @keyframes signup-clip {
+    from, to { overflow: hidden; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .signup-reveal-animate, .signup-reveal-animate > .signup-reveal-inner { animation: none; }
+  }
+
+  /* Short screens: tighten the fields below the email so the form and terms fit without scrolling. */
+  @media (max-height: 860px) {
+    .signup-form-group { margin-bottom: 0.75rem; }
+    .signup-btn-primary { margin-top: 0.25rem; }
+  }
+
   @media (max-width: 420px) {
     .name-row {
       flex-direction: column;
@@ -468,12 +542,7 @@
     padding: 1rem;
     margin-top: 1rem;
     flex-shrink: 0;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
     width: 100%;
-    z-index: 10;
   }
 
   .page-footer > div {
@@ -510,6 +579,8 @@
     .dex-login-container {
       flex-direction: column;
       min-height: 100vh;
+      justify-content: flex-start;
+      align-items: stretch;
     }
 
     .login-form-section {
@@ -541,9 +612,15 @@
   <div class="login-form-section">
     <div class="login-content-container">
       <div class="theme-panel modern-bordered-panel">
+        <nav class="auth-tabs" aria-label="Sign in or create an account">
+          <a class="auth-tab" href="{{ .SignInLink }}">Sign in</a>
+          <a class="auth-tab active" href="{{ .BackLink }}" aria-current="page">Create account</a>
+        </nav>
         <div class="form-header">
-          <h2 class="form-title">Create your OpenObserve account</h2>
+          <h2 class="form-title">Sign up for OpenObserve</h2>
         </div>
+
+        <div class="official-email-note">Sign up with your <strong>work email</strong> address.</div>
 
         <form method="post" action="{{ .PostURL }}" novalidate id="signup-form"{{ if and .Email (not .Invalid) }} data-autosend="true"{{ end }}>
           {{ if .Invalid }}
@@ -551,7 +628,7 @@
           {{ end }}
 
           <div class="signup-form-group">
-            <label for="email" class="signup-form-label">Work email</label>
+            <label for="email" class="signup-form-label">Email Address</label>
             {{ if .Email }}
             <div class="readonly-email-row">
               <input tabindex="1" required readonly aria-readonly="true" id="email" name="email" type="email" autocomplete="username"
@@ -565,77 +642,77 @@
             <span class="error-text" id="email-error" style="display: none;"></span>
           </div>
 
-          <div class="name-row">
+          <div class="signup-reveal{{ if and .Email (not .Invalid) }} signup-reveal-animate{{ end }}">
+            <div class="signup-reveal-inner">
+            <div class="name-row">
+              <div class="signup-form-group">
+                <label for="first-name" class="signup-form-label">First name</label>
+                <input tabindex="2" required id="first-name" type="text" autocomplete="given-name"
+                  class="signup-form-input" placeholder="Jane"
+                  {{ if .FirstName }} value="{{ .FirstName }}" {{ end }} />
+                <span class="error-text" id="first-name-error" style="display: none;"></span>
+              </div>
+              <div class="signup-form-group">
+                <label for="last-name" class="signup-form-label">Last name <span class="optional-text">(optional)</span></label>
+                <input tabindex="3" id="last-name" type="text" autocomplete="family-name"
+                  class="signup-form-input" placeholder="Smith"
+                  {{ if .LastName }} value="{{ .LastName }}" {{ end }} />
+              </div>
+            </div>
+            <input id="username" name="username" type="hidden" {{ if .Username }} value="{{ .Username }}" {{ end }} />
+
             <div class="signup-form-group">
-              <label for="first-name" class="signup-form-label">First name</label>
-              <input tabindex="2" required id="first-name" type="text" autocomplete="given-name"
-                class="signup-form-input" placeholder="Jane"
-                {{ if .FirstName }} value="{{ .FirstName }}" {{ end }} />
-              <span class="error-text" id="first-name-error" style="display: none;"></span>
+              <label for="password" class="signup-form-label">Password</label>
+              <div class="password-input-wrapper">
+                <input tabindex="4" required id="password" name="password" type="password" autocomplete="new-password"
+                  class="signup-form-input" placeholder="At least 8 characters"
+                  minlength="8" style="padding-right: 40px;" />
+                <button type="button" class="password-toggle-btn" id="toggle-password" aria-label="Toggle password visibility">
+                  <svg id="eye-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                  <svg id="eye-slash-icon" style="display: none;" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                  </svg>
+                </button>
+              </div>
+              <span class="error-text" id="password-error" style="display: none;"></span>
             </div>
+
             <div class="signup-form-group">
-              <label for="last-name" class="signup-form-label">Last name <span class="optional-text">(optional)</span></label>
-              <input tabindex="3" id="last-name" type="text" autocomplete="family-name"
-                class="signup-form-input" placeholder="Smith"
-                {{ if .LastName }} value="{{ .LastName }}" {{ end }} />
+              <label for="token" class="signup-form-label">Verification code</label>
+              <div class="token-row">
+                <input tabindex="5" required id="token" name="token" type="text"
+                  inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                  class="signup-form-input" placeholder="6-digit code" />
+                <button type="button" id="token-btn" class="token-btn">Send code</button>
+              </div>
+              <span class="success-text" id="token-status" style="display: none;"></span>
+              <span class="error-text" id="token-error" style="display: none;"></span>
+              {{ if .CaptchaSiteKey }}<div id="captcha" class="captcha-widget" data-sitekey="{{ .CaptchaSiteKey }}" data-action="signup"></div>{{ end }}
+            </div>
+
+            <input tabindex="6" readonly hidden id="csrf" name="csrf" type="text" style="display: none;"{{ if .Csrf }} value="{{ .Csrf }}"{{ end }} />
+
+            <div class="signup-form-group consent-group">
+              <label class="consent-label">
+                <input tabindex="6" id="terms" type="checkbox" />
+                <span>
+                  I agree to the
+                  <a href="{{ "terms_of_use" | extra }}" target="_blank" rel="noopener">Terms of Use</a> and
+                  <a href="{{ "privacy_policy" | extra }}" target="_blank" rel="noopener">Privacy Policy</a>
+                </span>
+              </label>
+              <span class="error-text" id="terms-error" style="display: none;"></span>
+            </div>
+
+            <button tabindex="7" id="submit-signup" type="submit" class="signup-btn-primary">
+              Create account
+            </button>
             </div>
           </div>
-          <input id="username" name="username" type="hidden" {{ if .Username }} value="{{ .Username }}" {{ end }} />
-
-          <div class="signup-form-group">
-            <label for="password" class="signup-form-label">Password</label>
-            <div class="password-input-wrapper">
-              <input tabindex="4" required id="password" name="password" type="password" autocomplete="new-password"
-                class="signup-form-input" placeholder="At least 8 characters"
-                minlength="8" style="padding-right: 40px;" />
-              <button type="button" class="password-toggle-btn" id="toggle-password" aria-label="Toggle password visibility">
-                <svg id="eye-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-                <svg id="eye-slash-icon" style="display: none;" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                </svg>
-              </button>
-            </div>
-            <span class="error-text" id="password-error" style="display: none;"></span>
-          </div>
-
-          <div class="signup-form-group">
-            <label for="token" class="signup-form-label">Verification code</label>
-            <div class="token-row">
-              <input tabindex="5" required id="token" name="token" type="text"
-                inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-                class="signup-form-input" placeholder="6-digit code" />
-              <button type="button" id="token-btn" class="token-btn">Send code</button>
-            </div>
-            <span class="success-text" id="token-status" style="display: none;"></span>
-            <span class="error-text" id="token-error" style="display: none;"></span>
-            {{ if .CaptchaSiteKey }}<div id="captcha" class="captcha-widget" data-sitekey="{{ .CaptchaSiteKey }}" data-action="signup"></div>{{ end }}
-          </div>
-
-          <input tabindex="6" readonly hidden id="csrf" name="csrf" type="text" style="display: none;"{{ if .Csrf }} value="{{ .Csrf }}"{{ end }} />
-
-          <div class="signup-form-group consent-group">
-            <label class="consent-label">
-              <input tabindex="6" id="terms" type="checkbox" />
-              <span>
-                I agree to the
-                <a href="{{ "terms_of_use" | extra }}" target="_blank" rel="noopener">Terms of Use</a> and
-                <a href="{{ "privacy_policy" | extra }}" target="_blank" rel="noopener">Privacy Policy</a>
-              </span>
-            </label>
-            <span class="error-text" id="terms-error" style="display: none;"></span>
-          </div>
-
-          <button tabindex="7" id="submit-signup" type="submit" class="signup-btn-primary">
-            Create account
-          </button>
         </form>
-
-        <div class="login-link-section">
-          <p class="login-link-text">Already have an account? <a class="login-link" href="{{ .SignInLink }}">Sign in</a></p>
-        </div>
       </div>
 
       <!-- Footer -->
